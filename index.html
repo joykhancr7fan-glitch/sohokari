@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>আমার সহকারী</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f5c53">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f2f7f4;--card:#fff;--ink:#10302d;--brand:#0f5c53;--on:#fff;--gold:#e9a400;--line:#d3e2dc;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1a19;--card:#162927;--ink:#e6f1ed;--brand:#63c7b6;--on:#06201d;--gold:#f2b632;--line:#264240;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1a19;--card:#162927;--ink:#e6f1ed;--brand:#63c7b6;--on:#06201d;--gold:#f2b632;--line:#264240;color-scheme:dark}
+*{box-sizing:border-box}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{height:100%;margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.6 'Hind Siliguri','Noto Sans Bengali',sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px}
+.who{display:flex;gap:6px;min-width:0}
+.who button{border-radius:99px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who [aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--on)}
+.edge{height:6px;flex:none;background:linear-gradient(135deg,var(--gold) 25%,transparent 25%) 0 0/12px 12px,linear-gradient(225deg,var(--gold) 25%,transparent 25%) 0 0/12px 12px}
+main{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:86%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:var(--brand);color:var(--on);border-bottom-right-radius:4px}
+.assistant{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.empty{margin:auto 0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;text-align:left}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.act{align-self:flex-start;padding:8px 14px;border-radius:12px;background:var(--gold);color:#10302d;font-weight:700;text-decoration:none}
+.go{background:var(--brand);border-color:var(--brand);color:var(--on);font-weight:600}
+form{display:flex;gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line)}
+input,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+#q{resize:none;max-height:130px;field-sizing:content}
+dialog{width:min(92vw,420px);border:1px solid var(--line);border-radius:18px;background:var(--bg);color:var(--ink);padding:18px}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+label{display:block;margin-bottom:12px;font-weight:600}
+label>*{display:block;font-weight:400;margin-top:4px}
+.row{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><div class="who"><button id="tabF"></button><button id="tabM"></button></div><button id="open">সেটিংস</button></header>
+<div class="edge"></div>
+<main id="log" aria-live="polite"></main>
+<form id="f"><button type="button" id="mic" aria-label="মুখে বলুন">🎤</button><textarea id="q" rows="1" placeholder="কিছু জিজ্ঞেস করুন…" aria-label="আপনার মেসেজ"></textarea><button class="go" id="send">পাঠান</button></form>
+<dialog id="dlg">
+<label>আপনার API key (Gemini বা Claude)<input id="key" type="password" autocomplete="off"></label>
+<label>এই সহকারীর নাম<input id="name" maxlength="30"></label>
+<label>আপনার নাম<input id="me" maxlength="40"></label>
+<label>সে কীভাবে সাহায্য করবে<textarea id="how" rows="4" maxlength="1500" placeholder="যেমন: সহজ ভাষায় ছোট করে উত্তর দেবে। আমাকে ইংরেজি শিখতে সাহায্য করবে।"></textarea></label>
+<label>আপনার সম্পর্কে যা মনে রেখেছে<textarea id="mem" rows="3" maxlength="3000"></textarea></label>
+<div class="row"><button id="clear" type="button">চ্যাট মুছুন</button><button class="go" id="save" type="button">সেভ করুন</button></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const base={f:{name:'মায়া',style:'তুমি একজন মেয়ে সহকারী। রসিক আর প্রাণবন্ত, হালকা মজা করে কথা বলো, তবে কাজের উত্তর ঠিকঠাক দাও।'},m:{name:'অর্ক',style:'তুমি একজন ছেলে সহকারী। শান্ত, গোছানো, কাজের মানুষ। অল্প কথায় কাজটা করে দাও।'}};
+const old=load('cfg',{});
+let cfg={me:old.me||'',mem:old.mem||'',p:old.p||{f:{name:base.f.name,how:''},m:{name:old.name&&old.name!=='আমার সহকারী'?old.name:base.m.name,how:old.how||''}}};
+let who=load('who','f'),chats=load('chats',{f:[],m:load('chat',[])}),chat=chats[who],ctl=null;
+const save=()=>{store('cfg',cfg);store('chats',chats);store('who',who)};
+const down=()=>{$('log').scrollTop=$('log').scrollHeight};
+const el=(tag,cls,text)=>{const d=document.createElement(tag);d.className=cls;d.textContent=text;return d};
+const bubble=(role,text)=>{const d=el('div','m '+role,text);$('log').append(d);down();return d};
+function render(){
+  for(const [k,id] of [['f','tabF'],['m','tabM']]){$(id).textContent=cfg.p[k].name;$(id).setAttribute('aria-pressed',k===who)}
+  $('log').replaceChildren();
+  if(!chat.length){
+    const e=el('div','empty','');
+    e.append(el('p','',(cfg.me?cfg.me+', ':'')+'আজ কী নিয়ে সাহায্য করব?'));
+    for(const t of ['আজকের কাজের পরিকল্পনা করতে সাহায্য করো','একটা ইমেইল লিখে দাও','ইংরেজিতে কথা বলা অনুশীলন করাও']){
+      const b=el('button','',t);
+      b.onclick=()=>{$('q').value=t;$('q').focus()};
+      e.append(b);
+    }
+    $('log').append(e);
+  }
+  chat.forEach(m=>bubble(m.role,m.content));
+}
+async function ai(system,messages,signal){
+  const key=load('key','');
+  if(!key)throw{code:'nokey'};
+  const claude=key.startsWith('sk-ant-');
+  const r=await fetch(claude?'https://api.anthropic.com/v1/messages':'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',{method:'POST',signal,
+    headers:claude?{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:{'content-type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify(claude?{model:'claude-haiku-5-5',max_tokens:2000,system,messages}:{systemInstruction:{parts:[{text:system}]},contents:messages.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.content}]}))})});
+  const d=await r.json();
+  if(!r.ok)throw new Error(d.error?.message||r.status);
+  const parts=claude?d.content:d.candidates?.[0]?.content?.parts||[];
+  return parts.filter(x=>x.text&&!x.thought).map(x=>x.text).join('');
+}
+async function send(){
+  if(ctl){ctl.abort();return}
+  const text=$('q').value.trim();
+  if(!text)return;
+  const mine=chat,stop=ctl=new AbortController();
+  $('send').textContent='থামান';$('q').value='';
+  if(!chat.length)$('log').replaceChildren();
+  bubble('user',text);
+  const out=bubble('assistant','ভাবছি…');
+  let got='';const links=[];
+  try{
+    const p=cfg.p[who];
+    const rules=`তোমার নাম ${p.name}। ${base[who].style} তুমি ${cfg.me||'ব্যবহারকারী'}-র ব্যক্তিগত সহকারী। ব্যবহারকারীর ভাষায় (সাধারণত বাংলায়) markdown ছাড়া উত্তর দাও। ফোনের কোনো কাজ করে ফেলেছ বলে দাবি কোরো না। ওয়েবসাইট খুলতে আলাদা লাইনে লেখো LINK: নাম | https://ঠিকানা (YouTube, Google, ম্যাপ, wa.me, Gmail)। ব্যবহারকারীর স্থায়ী তথ্য জানলে আলাদা লাইনে MEMO: তথ্য লেখো, তবে পাসওয়ার্ড, PIN বা OTP কখনো নয়।${byVoice?' উত্তর ছোট রাখো, পড়ে শোনানো হবে।':''}\nযা মনে রেখেছ:\n${cfg.mem||'কিছু নেই'}\nব্যবহারকারীর নির্দেশনা: ${p.how||'নেই'}`;
+    const raw=await ai(rules,[...mine.slice(-20),{role:'user',content:text}],stop.signal);
+    got=raw.split('\n').filter(line=>{
+      let m;
+      if((m=line.match(/^\s*MEMO:\s*(.+)/))){cfg.mem=(cfg.mem+'\n'+m[1]).trim().slice(-3000);store('cfg',cfg);return false}
+      if((m=line.match(/^\s*LINK:\s*(.+?)\s*\|\s*(https:\/\/\S+)/))){links.push({label:m[1],url:m[2]});return false}
+      return true}).join('\n').trim()||'ঠিক আছে।';
+    out.textContent=got;
+  }catch(e){
+    got=got||e.text||'';
+    const msg=e.code==='nokey'?'সেটিংসে গিয়ে আপনার API key দিন।':'উত্তর পাওয়া যায়নি: '+(e.message||'ইন্টারনেট দেখুন');
+    out.textContent=got||(stop.signal.aborted?'থামানো হয়েছে।':msg);
+    if(!got)$('q').value=text;
+  }
+  if(got&&mine===chat){
+    chat.push({role:'user',content:text},{role:'assistant',content:got});
+    chats[who]=chat=chat.slice(-60);save();
+  }
+  if(!stop.signal.aborted){for(const l of links){try{const a=el('a','act',l.label+' ('+new URL(l.url).hostname+')');a.href=l.url;a.target='_blank';a.rel='noopener noreferrer';$('log').append(a)}catch{}}down();
+    if(byVoice&&got&&tts){const u=new SpeechSynthesisUtterance(got);u.lang='bn-BD';u.pitch=who==='f'?1.3:0.8;tts.speak(u)}}
+  byVoice=false;
+  ctl=null;$('send').textContent='পাঠান';
+}
+const wipe='চ্যাট মুছুন',sure='আবার চাপলে মুছে যাবে';
+const pick=k=>{if(ctl)return;who=k;chat=chats[k];save();render()};
+$('tabF').onclick=()=>pick('f');
+$('tabM').onclick=()=>pick('m');
+$('open').onclick=()=>{$('key').value=load('key','');$('name').value=cfg.p[who].name;$('how').value=cfg.p[who].how;$('me').value=cfg.me;$('mem').value=cfg.mem;$('clear').textContent=wipe;$('dlg').showModal()};
+$('save').onclick=()=>{store('key',$('key').value.trim());cfg.p[who]={name:$('name').value.trim()||base[who].name,how:$('how').value.trim()};cfg.me=$('me').value.trim();cfg.mem=$('mem').value.trim();save();$('dlg').close();if(!ctl)render()};
+$('clear').onclick=()=>{if($('clear').textContent!==sure){$('clear').textContent=sure;return}ctl?.abort();chats[who]=chat=[];save();$('dlg').close();render()};
+$('f').onsubmit=e=>{e.preventDefault();send()};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!ctl)send()}};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,tts=window.speechSynthesis;
+let rec=null,byVoice=false;
+if(!SR)$('mic').hidden=true;
+$('mic').onclick=()=>{
+  if(rec){rec.stop();return}
+  if(ctl)return;
+  tts?.cancel();tts?.speak(new SpeechSynthesisUtterance(''));
+  rec=new SR();rec.lang='bn-BD';$('mic').textContent='⏹';
+  rec.onresult=e=>{$('q').value=e.results[0][0].transcript;byVoice=true;send()};
+  rec.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')bubble('assistant','এখানে মাইক চালু হচ্ছে না। লিংকটা ফোনের Chrome-এ খুলুন, অথবা কিবোর্ডের মাইক ব্যবহার করুন।')};
+  rec.onend=()=>{rec=null;$('mic').textContent='🎤'};
+  rec.start();
+};
+render();
+</script>
+</body>
+</html>
